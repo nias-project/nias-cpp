@@ -42,6 +42,18 @@ void ensure_interpreter_and_venv_are_active()
     // Use PyConfig.home as recommended in Python 3.11+ instead of the deprecated Py_SetPythonHome
     // or setting the PYTHONHOME environment variable.
     // See https://docs.python.org/3/c-api/init.html#c.Py_SetPythonHome
+    //
+    // The interpreter below is finalized by the destructor of a function-local static during program exit.
+    // pybind11::finalize_interpreter() uses pybind11's internals managers, which are function-local statics
+    // themselves. Statics are destroyed in reverse order of construction, so we construct the managers first
+    // to ensure they outlive the interpreter. Otherwise, finalization may access destroyed managers and
+    // crash, depending on which pybind11 functionality was first used after the interpreter was created.
+    [[maybe_unused]] static const bool pybind11_internals_managers_constructed = []()
+    {
+        pybind11::detail::get_internals_pp_manager();
+        pybind11::detail::get_local_internals_pp_manager();
+        return true;
+    }();
     static auto interpreter = []()
     {
         PyConfig config;
