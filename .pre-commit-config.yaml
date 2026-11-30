@@ -7,82 +7,72 @@
 # See https://pre-commit.com/hooks.html for more hooks
 repos:
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v19.1.7
+    rev: ce4bd7270237e95464b37d808b942f02785192c4  # frozen: v23.1.5
     hooks:
       - id: clang-format
         types_or: [c, c++]
-        exclude: .github
   - repo: https://github.com/cheshirekow/cmake-format-precommit
-    rev: v0.6.13
+    rev: e2c2116d86a80e72e7146a06e68b7c228afc6319  # frozen: v0.6.13
     hooks:
       - id: cmake-format
         additional_dependencies: [pyyaml>=5.1]  # see https://github.com/cheshirekow/cmake-format-precommit/pull/4#issuecomment-943444582
         args: [-i, --config-files=.cmake_format.py]
-        exclude: config.h.cmake
+        types: [text]
+        files: (^|/)(CMakeLists\.txt(\.[^/]+)?|[^/]+\.cmake(\.in)?)$
       - id: cmake-lint
         additional_dependencies: [pyyaml>=5.1]  # see https://github.com/cheshirekow/cmake-format-precommit/pull/4#issuecomment-943444582
         args: [--config-files=.cmake_format.py]
-        exclude: config.h.cmake
+        types: [text]
+        files: (^|/)(CMakeLists\.txt(\.[^/]+)?|[^/]+\.cmake(\.in)?)$
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
-    rev: v0.9.4
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
       - id: ruff-format
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.17.2
+    rev: d4df4cec471ce155946474590d7b95920f623ccb  # frozen: v0.24.2
     hooks:
       - id: markdownlint-cli2
         args: [--fix]
   - repo: https://github.com/tcort/markdown-link-check
-    rev: v3.11.2
+    rev: 275c27c5035a5b4a656fe0e21a4c1403c118c767  # frozen: v3.15.0
     hooks:
       - id: markdown-link-check
         args: [--quiet, --config=.markdown_link_check_config.json]
   - repo: https://github.com/Mateusz-Grzelinski/actionlint-py
-    rev: v1.7.7.23
+    rev: 805f85e558841bf4d852335e036b33d2b26be1cc  # frozen: v1.7.12.25
     hooks:
       - id: actionlint
         additional_dependencies: [pyflakes>=3.0.1, shellcheck-py>=0.9.0.5]
   - repo: https://github.com/pappasam/toml-sort.git
-    rev: v0.24.2
+    rev: bb0722c5b9b3f8ca3a7398bb3dcb9b7c26163c16  # frozen: v0.26.0
     hooks:
       - id: toml-sort-fix
   - repo: https://github.com/lyz-code/yamlfix
-    rev: 1.17.0
+    rev: f857ca370af3db7e5e181373d45c06a148fac3f8  # frozen: 1.19.1
     hooks:
       - id: yamlfix
         types: [text]
-        files: \.yaml|\.yml|\.cff$
-        exclude: ^conda|.github
+        files: \.(ya?ml|cff)$
+        exclude: ^\.github/
 # this should go last since it will fix line endings broken by other tools
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
     hooks:
       - id: trailing-whitespace
     # The pre-commit check on CI detects some whitespace changes if we include .github
         exclude: .github
       - id: check-added-large-files
       - id: check-case-conflict
-      - id: check-executables-have-shebangs
       - id: check-json
       - id: check-merge-conflict
-      - id: check-shebang-scripts-are-executable
-      - id: check-xml
       - id: check-yaml
-      - id: check-symlinks
       - id: debug-statements
-      - id: destroyed-symlinks
       - id: end-of-file-fixer
-      - id: file-contents-sorter
-        files: ^\.mailmap$
       - id: fix-byte-order-marker
       - id: mixed-line-ending
         args: [--fix=lf]
       - id: pretty-format-json
         args: [--autofix, --no-sort-keys, --indent=4]
-        exclude: .*\.ipynb$
-ci:
-  autofix_prs: false
-  autoupdate_schedule: quarterly

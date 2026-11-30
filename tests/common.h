@@ -56,7 +56,7 @@ struct FloatingPointApproxEqualOp
     {
         constexpr F abs_tol = std::numeric_limits<F>::epsilon() * 10;
         constexpr F rel_tol = abs_tol;
-        return std::abs(lhs_ - rhs_) < abs_tol + std::max(std::abs(lhs_), std::abs(lhs_)) * rel_tol;
+        return std::abs(lhs_ - rhs_) < abs_tol + (std::max(std::abs(lhs_), std::abs(lhs_)) * rel_tol);
     }
 
     friend std::ostream& operator<<(std::ostream& os, const FloatingPointApproxEqualOp& eq)

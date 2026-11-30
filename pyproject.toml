@@ -13,8 +13,8 @@ description = "C++ bindings for NIAS - Numerics in Abstract Spaces"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [
-  {name = "Felix Schindler", email = "felix.schindler@uni-muenster.de"},
-  {name = "Tobias Leibner", email = "tobias.leibner@arup.com"}
+  { name = "Felix Schindler", email = "felix.schindler@uni-muenster.de" },
+  { name = "Tobias Leibner", email = "tobias.leibner@arup.com" }
 ]
 dependencies = [
   "pybind11==2.13.6",

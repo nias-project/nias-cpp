@@ -97,13 +97,13 @@ class ListVectorArray : public VectorArrayInterface<F>
     [[nodiscard]] F get(ssize_t i, ssize_t j) const override
     {
         this->check_indices(i, j);
-        return vectors_[as_size_t(i)]->get(j);
+        return vectors_.at(as_size_t(i))->get(j);
     }
 
     void set(ssize_t i, ssize_t j, F value) override
     {
         this->check_indices(i, j);
-        vectors_[as_size_t(i)]->get(j) = value;
+        vectors_.at(as_size_t(i))->get(j) = value;
     }
 
     [[nodiscard]] const std::vector<std::shared_ptr<VectorInterfaceType>>& vectors() const
@@ -132,7 +132,7 @@ class ListVectorArray : public VectorArrayInterface<F>
             indices->for_each(
                 [this, &copied_vectors](ssize_t i)
                 {
-                    copied_vectors.push_back(vectors_[as_size_t(i)]->copy());
+                    copied_vectors.push_back(vectors_.at(as_size_t(i))->copy());
                 },
                 this->size());
         }
@@ -242,7 +242,7 @@ class ListVectorArray : public VectorArrayInterface<F>
             other_indices->for_each(
                 [this, &other](ssize_t i)
                 {
-                    vectors_.push_back(other.vectors_[as_size_t(i)]->copy());
+                    vectors_.push_back(other.vectors_.at(as_size_t(i))->copy());
                 },
                 other.size());
         }
@@ -266,7 +266,7 @@ class ListVectorArray : public VectorArrayInterface<F>
                 [this, &other](ssize_t i)
                 {
                     // we cannot move here because there might be duplicated indices
-                    vectors_.push_back(other.vectors_[as_size_t(i)]->copy());
+                    vectors_.push_back(other.vectors_.at(as_size_t(i))->copy());
                 },
                 other.size());
             other.delete_vectors(other_indices);

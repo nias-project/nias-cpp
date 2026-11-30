@@ -7,6 +7,7 @@
 #include <set>
 #include <string>
 #include <typeinfo>
+#include <utility>
 #include <vector>
 
 #include <nias_cpp/checked_integer_cast.h>
@@ -190,7 +191,7 @@ class NumpyVectorArray : public VectorArrayInterface<F>
                         ++j;
                     }
                 }
-                old_array_other = new_array_other;
+                old_array_other = std::move(new_array_other);
             }
         }
     }
@@ -227,10 +228,10 @@ class NumpyVectorArray : public VectorArrayInterface<F>
         {
             for (ssize_t j = 0; j < dim(); ++j)
             {
-                new_array.mutable_at(i, j) = array_.at(indices_to_keep[as_size_t(i)], j);
+                new_array.mutable_at(i, j) = array_.at(indices_to_keep.at(as_size_t(i)), j);
             }
         }
-        array_ = new_array;
+        array_ = std::move(new_array);
     }
 
    private:

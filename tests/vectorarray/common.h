@@ -5,12 +5,14 @@
 #include <cstddef>
 #include <format>
 #include <memory>
+#include <numeric>
 #include <ostream>
 #include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include <boost/ut.hpp>
 #include <nias_cpp/checked_integer_cast.h>
 #include <nias_cpp/concepts.h>
 #include <nias_cpp/exceptions.h>
@@ -22,7 +24,6 @@
 #include <nias_cpp/vectorarray/numpy.h>
 #include <pybind11/numpy.h>
 
-#include "../boost_ext_ut_no_module.h"
 #include "../common.h"
 #include "../test_vector.h"
 
@@ -204,7 +205,7 @@ auto approx_equal(const VectorArrayInterface<F>& lhs, const VectorArrayInterface
 template <class VectorArray>
 struct TestVectorArrayFactory
 {
-    using F = typename VectorArray::ScalarType;
+    using F = VectorArray::ScalarType;
 
     static_assert(always_false<VectorArray>::value,
                   "Not implemented, specialize this template for the specific VectorArray type");
@@ -215,7 +216,7 @@ struct TestVectorArrayFactory
 template <floating_point_or_complex F>
 struct TestVectorArrayFactory<ListVectorArray<F>>
 {
-    static std::shared_ptr<VectorArrayInterface<F>> iota(ssize_t size, ssize_t dim, F start = F(1))
+    static std::shared_ptr<VectorArrayInterface<F>> iota(ssize_t size, ssize_t dim, F start = F{1})
     {
         auto vec_array = std::make_shared<ListVectorArray<F>>(dim);
         auto current_number = start;
@@ -266,29 +267,34 @@ template <class F>
 auto create_test_alphas(ssize_t size)
 {
     // We test an empty vector, a vector of size 1, a vector of size size, and a vector thas has neither size 1 nor size (size + 2)
-    auto ret = std::vector{std::vector<F>{}, std::vector<F>(1, F(42)), std::vector<F>(as_size_t(size), F(42)),
-                           std::vector<F>(as_size_t(size) + 2, F(42))};
+    auto ret = std::vector{
+        std::vector<F>{},
+        std::vector<F>(1, F(42)),
+        std::vector<F>(as_size_t(size), F(42)),
+        std::vector<F>(as_size_t(size) + 2, F(42)),
+    };
     // and we add a vector of size size filled with the numbers -1, 0, 1, 2, ..., size - 1
     std::vector<F> iota_alpha(as_size_t(size));
-    for (ssize_t i = 0; i < size; ++i)
-    {
-        iota_alpha[as_size_t(i)] = F(-1 + i);
-    }
+    std::iota(iota_alpha.begin(), iota_alpha.end(), F(-1));
     ret.push_back(iota_alpha);
     return ret;
 }
 
 inline auto create_test_index_vectors(ssize_t size)
 {
-    return std::vector{std::vector<ssize_t>{}, std::vector<ssize_t>({0, 2}),
-                       std::vector<ssize_t>(as_size_t(size), 0), std::vector<ssize_t>{-1, 0, 1}};
+    return std::vector{
+        std::vector<ssize_t>{},
+        std::vector<ssize_t>({0, 2}),
+        std::vector<ssize_t>(as_size_t(size), 0),
+        std::vector<ssize_t>{-1, 0, 1},
+    };
 }
 
 template <class VectorArray>
 auto create_test_vectorarrays(ssize_t size, ssize_t dim)
 {
     using VecArrayFactory = TestVectorArrayFactory<VectorArray>;
-    using F = typename VectorArray::ScalarType;
+    using F = VectorArray::ScalarType;
     std::vector<std::shared_ptr<VectorArrayInterface<F>>> ret;
     for (const ssize_t sz : std::vector<ssize_t>{0, 1, size, size + 2})
     {
@@ -321,7 +327,7 @@ inline bool contains_invalid_index(const std::vector<ssize_t>& indices, ssize_t 
 #define VECTORARRAY_TEST_CHECK_THROWS(method_call, error_type) \
     when("Calling v." #method_call) = [&]()                    \
     {                                                          \
-        auto v_tmp = v.copy();                                 \
+        const auto v_tmp = v.copy();                           \
         then("An exception is thrown") = [&]()                 \
         {                                                      \
             expect(fatal(throws<error_type>(                   \
@@ -340,7 +346,7 @@ template <floating_point_or_complex F>
 void assert_dimensions_are_unchanged(const VectorArrayInterface<F>& v, const VectorArrayInterface<F>& v_mod)
 {
     using namespace boost::ut::bdd;
-    then("dimensions of v remain unchanged") = [&]()
+    then("dimensions of v remain unchanged") = [&]
     {
         expect(v_mod.size() == v.size()) << "size should be unchanged";
         expect(v_mod.dim() == v.dim()) << "dim should be unchanged";
@@ -352,17 +358,17 @@ void check_copy(const VectorArrayInterface<F>& v, ssize_t size, ssize_t dim)
 {
     using namespace boost::ut::bdd;
 
-    given(std::format("A vectorarray v of size {} and dimension {}", size, dim)) = [&]()
+    given(std::format("A vectorarray v of size {} and dimension {}", size, dim)) = [&]
     {
-        when("Calling v_copy = v.copy() without arguments") = [&]()
+        when("Calling v_copy = v.copy() without arguments") = [&]
         {
             VECTORARRAY_TEST_CHECK_NOTHROW(v.copy());
             auto v_copy = v.copy();
-            then("*v_copy equals v") = [&]()
+            then("*v_copy equals v") = [&]
             {
                 expect(exactly_equal(*v_copy, v));
             };
-            then("v_copy is a deep copy") = [&]()
+            then("v_copy is a deep copy") = [&]
             {
                 if (size > 0 && dim > 0)
                 {
@@ -373,11 +379,11 @@ void check_copy(const VectorArrayInterface<F>& v, ssize_t size, ssize_t dim)
             };
         };
 
-        when("Calling v_copy = v.copy(Indices{}) with empty indices") = [&]()
+        when("Calling v_copy = v.copy(Indices{}) with empty indices") = [&]
         {
-            then("*v_copy is a vectorarray with size 0 and dimension dim") = [&]()
+            then("*v_copy is a vectorarray with size 0 and dimension dim") = [&]
             {
-                auto v_copy = v.copy(Indices{});
+                const auto v_copy = v.copy(Indices{});
                 expect(v_copy->dim() == dim) << "dim should be unchanged";
                 expect(v_copy->size() == 0) << "size should be 0";
             };
@@ -393,12 +399,12 @@ void check_copy(const VectorArrayInterface<F>& v, ssize_t size, ssize_t dim)
             }
             else
             {
-                when("All indices i fulfill -size <= i < size") = [&]()
+                when("All indices i fulfill -size <= i < size") = [&]
                 {
                     VECTORARRAY_TEST_CHECK_NOTHROW(v.copy(indices));
 
                     auto v_copy = v.copy(indices);
-                    then("v_copy = v.copy(indices) has correct dimensions and size") = [&]()
+                    then("v_copy = v.copy(indices) has correct dimensions and size") = [&]
                     {
                         expect(v_copy->dim() == dim) << "dim should be unchanged";
                         expect(v_copy->size() == std::ssize(index_vec))
@@ -407,7 +413,7 @@ void check_copy(const VectorArrayInterface<F>& v, ssize_t size, ssize_t dim)
 
                     then(
                         "v_copy = v.copy(indices) contains the correct vectors of v in the correct "
-                        "order") = [&]()
+                        "order") = [&]
                     {
                         ssize_t vec_index = 0;
                         for (auto i : index_vec)
@@ -425,7 +431,7 @@ void check_copy(const VectorArrayInterface<F>& v, ssize_t size, ssize_t dim)
                         }
                     };
 
-                    then("v does not change if v_copy is modified (copy is deep)") = [&]()
+                    then("v does not change if v_copy is modified (copy is deep)") = [&]
                     {
                         if (size > 0 && dim > 0 && v_copy->size() > 0)
                         {
@@ -445,53 +451,53 @@ void check_append(const VectorArrayInterface<typename VectorArray::ScalarType>& 
 {
     using namespace boost::ut::bdd;
 
-    given("A vectorarray v of size size and dimension dim") = [&]()
+    given("A vectorarray v of size size and dimension dim") = [&]
     {
         given("Another vectorarray v2 with size size2 and same dimension dim") = [&](const auto& v2)
         {
             const auto size2 = v2->size();
 
-            when("Calling v.append(v2) without indices") = [&]()
+            when("Calling v.append(v2) without indices") = [&]
             {
                 // we need mutable versions of v and v2 to be able to modify them
-                auto v_mut = v.copy();
+                const auto v_mut = v.copy();
                 auto v2_mut = v2->copy();
                 VECTORARRAY_TEST_CHECK_NOTHROW(v_mut->append(*v2_mut));
 
-                then("v2 has been appended to the end of v") = [&]()
+                then("v2 has been appended to the end of v") = [&]
                 {
                     expect(exactly_equal((*v_mut)[Slice(0, v.size())], v)) << "v[0:size] should be the old v";
                     expect(exactly_equal((*v_mut)[Slice(v.size(), v.size() + size2)], *v2))
                         << "v[size:size+v2_size] should be v2";
                 };
-                then("v has size size + size2 and unchanged dimension") = [&]()
+                then("v has size size + size2 and unchanged dimension") = [&]
                 {
                     expect(v_mut->size() == size + size2) << "size should be the sum of the sizes";
                     expect(v_mut->dim() == dim) << "dim should be unchanged";
                 };
 
-                then("v2 has not been modified") = [&]()
+                then("v2 has not been modified") = [&]
                 {
                     expect(v2_mut->size() == size2);
                     expect(exactly_equal(*v2_mut, *v2));
                 };
             };
 
-            when("Calling v.append(v2, remove_from_other=true) without indices") = [&]()
+            when("Calling v.append(v2, remove_from_other=true) without indices") = [&]
             {
-                auto v_mut = v.copy();
+                const auto v_mut = v.copy();
                 auto v2_mut = v2->copy();
 
                 VECTORARRAY_TEST_CHECK_NOTHROW(v_mut->append(*v2_mut, true));
 
-                then("v has the same state as in the remove_from_other=false case") = [&]()
+                then("v has the same state as in the remove_from_other=false case") = [&]
                 {
-                    auto v_ref = v.copy();
+                    const auto v_ref = v.copy();
                     v_ref->append(*v2->copy());
                     expect(exactly_equal(*v_mut, *v_ref));
                 };
 
-                then("v2 is now empty") = [&]()
+                then("v2 is now empty") = [&]
                 {
                     expect(v2_mut->size() == 0);
                 };
@@ -508,23 +514,23 @@ void check_append(const VectorArrayInterface<typename VectorArray::ScalarType>& 
                 }
                 else
                 {
-                    when("Calling v.append(v2, remove_from_other=false, indices)") = [&]()
+                    when("Calling v.append(v2, remove_from_other=false, indices)") = [&]
                     {
-                        auto v_mut = v.copy();
+                        const auto v_mut = v.copy();
                         auto v2_mut = v2->copy();
 
                         VECTORARRAY_TEST_CHECK_NOTHROW(v_mut->append(*v2_mut, false, indices));
 
                         const auto num_indices = std::ssize(index_vec);
-                        then("v.size() is original size + number of indices") = [&]()
+                        then("v.size() is original size + number of indices") = [&]
                         {
                             expect(v_mut->size() == size + num_indices);
                         };
-                        then("v.dim() is unchanged") = [&]()
+                        then("v.dim() is unchanged") = [&]
                         {
                             expect(v_mut->dim() == dim);
                         };
-                        then("The correct vectors of v2 have been appended to v") = [&]()
+                        then("The correct vectors of v2 have been appended to v") = [&]
                         {
                             expect(exactly_equal((*v_mut)[Slice(0, v.size())], v))
                                 << "v[0:size] should be the original v";
@@ -532,25 +538,25 @@ void check_append(const VectorArrayInterface<typename VectorArray::ScalarType>& 
                                                  (*v2)[indices]))
                                 << "v[size:size+num_indices] should be v2[indices]";
                         };
-                        then("v2 has not been modified") = [&]()
+                        then("v2 has not been modified") = [&]
                         {
                             expect(exactly_equal(*v2, *v2_mut));
                         };
                     };
-                    when("Calling v.append(v2, remove_from_other=true, indices)") = [&]()
+                    when("Calling v.append(v2, remove_from_other=true, indices)") = [&]
                     {
-                        auto v_mut = v.copy();
+                        const auto v_mut = v.copy();
                         auto v2_mut = v2->copy();
 
                         VECTORARRAY_TEST_CHECK_NOTHROW(v_mut->append(*v2_mut, true, indices));
 
-                        then("v has the same state as in the remove_from_other=false case") = [&]()
+                        then("v has the same state as in the remove_from_other=false case") = [&]
                         {
-                            auto v_ref = v.copy();
+                            const auto v_ref = v.copy();
                             v_ref->append(*v2->copy(), false, indices);
                             expect(exactly_equal(*v_mut, *v_ref));
                         };
-                        then("the vectors corresponding to indices have been removed from v2") = [&]()
+                        then("the vectors corresponding to indices have been removed from v2") = [&]
                         {
                             // We want to count unique indices.
                             // For that purpose, we first convert negative indices to positive ones...
@@ -580,35 +586,34 @@ void check_scal(const VectorArrayInterface<F>& v, ssize_t size, ssize_t dim)
 {
     using namespace boost::ut::bdd;
 
-    given("A vectorarray v of size size and dimension dim") = [&]()
+    given("A vectorarray v of size size and dimension dim") = [&]
     {
         given("Multiple std::vector<F> alpha") = [&](const auto& alpha)
         {
             if (std::ssize(alpha) != 1 && std::ssize(alpha) != size)
             {
-                when("alpha's size is neither 1 nor size") = [&]()
+                when("alpha's size is neither 1 nor size") = [&]
                 {
                     VECTORARRAY_TEST_CHECK_THROWS(scal(alpha), InvalidArgumentError);
                 };
             }
             else
             {
-                when("alpha's size is 1 or size") = [&]()
+                when("alpha's size is 1 or size") = [&]
                 {
-                    when("Calling v.scal(alpha)") = [&]()
+                    when("Calling v.scal(alpha)") = [&]
                     {
-                        auto v_scaled = v.copy();
+                        const auto v_scaled = v.copy();
 
                         VECTORARRAY_TEST_CHECK_NOTHROW(v_scaled->scal(alpha));
 
                         assert_dimensions_are_unchanged(v, *v_scaled);
 
-                        then("v has been scaled correctly") = [&]()
+                        then("v has been scaled correctly") = [&]
                         {
                             for (ssize_t i = 0; i < size; ++i)
                             {
-                                const auto scaling_factor =
-                                    alpha.size() == 1 ? alpha[0] : alpha[as_size_t(i)];
+                                const auto scaling_factor = alpha.at(alpha.size() == 1 ? 0 : as_size_t(i));
                                 for (ssize_t j = 0; j < dim; ++j)
                                 {
                                     expect(v_scaled->get(i, j) == scaling_factor * v.get(i, j));
@@ -632,33 +637,34 @@ void check_scal(const VectorArrayInterface<F>& v, ssize_t size, ssize_t dim)
                 {
                     if (alpha.size() != 1 && alpha.size() != index_vec.size())
                     {
-                        when("alpha's size is neither 1 nor equal the number of indices") = [&]()
+                        when("alpha's size is neither 1 nor equal the number of indices") = [&]
                         {
                             VECTORARRAY_TEST_CHECK_THROWS(scal(alpha, indices), InvalidArgumentError);
                         };
                     }
                     else
                     {
-                        when("alpha's size is 1 or equals the number of indices") = [&]()
+                        when("alpha's size is 1 or equals the number of indices") = [&]
                         {
-                            when("Calling v.scal(alpha, indices)") = [&]()
+                            when("Calling v.scal(alpha, indices)") = [&]
                             {
-                                auto v_scaled = v.copy();
+                                const auto v_scaled = v.copy();
 
                                 VECTORARRAY_TEST_CHECK_NOTHROW(v_scaled->scal(alpha, indices));
 
                                 assert_dimensions_are_unchanged(v, *v_scaled);
 
-                                then("v has been scaled correctly") = [&]()
+                                then("v has been scaled correctly") = [&]
                                 {
                                     for (ssize_t i = 0; i < size; ++i)
                                     {
                                         F scaling_factor = F(1.);
                                         for (size_t k = 0; k < index_vec.size(); ++k)
                                         {
-                                            if (index_vec[k] == i || index_vec[k] == i - size)
+                                            const auto index = index_vec.at(k);
+                                            if (index == i || index == i - size)
                                             {
-                                                scaling_factor *= alpha.size() == 1 ? alpha[0] : alpha[k];
+                                                scaling_factor *= alpha.at(alpha.size() == 1 ? 0 : k);
                                             }
                                         }
                                         for (ssize_t j = 0; j < dim; ++j)
@@ -684,18 +690,18 @@ template <class VectorArray>
 void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v, ssize_t size, ssize_t dim)
 {
     using namespace boost::ut::bdd;
-    using F = typename VectorArray::ScalarType;
+    using F = VectorArray::ScalarType;
     using VecArrayFactory = TestVectorArrayFactory<VectorArray>;
 
-    given("A vectorarray v of size size and dimension dim") = [&]()
+    given("A vectorarray v of size size and dimension dim") = [&]
     {
         given("Multiple std::vector<F> alpha") = [&](const std::vector<F>& alpha)
         {
             if (std::ssize(alpha) != 1 && std::ssize(alpha) != size)
             {
-                when("alpha's size is neither 1 nor size") = [&]()
+                when("alpha's size is neither 1 nor size") = [&]
                 {
-                    given("Another vectorarray x of size size") = [&]()
+                    given("Another vectorarray x of size size") = [&]
                     {
                         const auto x = VecArrayFactory::iota(size, dim, F(-1));
                         VECTORARRAY_TEST_CHECK_THROWS(axpy(alpha, *x), InvalidArgumentError);
@@ -704,9 +710,9 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
             }
             else
             {
-                when("alpha's size is 1 or size") = [&]()
+                when("alpha's size is 1 or size") = [&]
                 {
-                    given("A vectorarray x with a dimension different from dim") = [&]()
+                    given("A vectorarray x with a dimension different from dim") = [&]
                     {
                         const auto x = VecArrayFactory::iota(size, dim + 1, F(-1));
                         VECTORARRAY_TEST_CHECK_THROWS(axpy(alpha, *x), InvalidArgumentError);
@@ -715,24 +721,24 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
                     {
                         if (x->size() != 1 && x->size() != v.size())
                         {
-                            when("x's size is neither 1 nor size") = [&]()
+                            when("x's size is neither 1 nor size") = [&]
                             {
                                 VECTORARRAY_TEST_CHECK_THROWS(axpy(alpha, *x), InvalidArgumentError);
                             };
                         }
                         else
                         {
-                            when("x's size is 1 or size") = [&]()
+                            when("x's size is 1 or size") = [&]
                             {
-                                when("Calling v.axpy(alpha, x)") = [&]()
+                                when("Calling v.axpy(alpha, x)") = [&]
                                 {
-                                    auto v_axpy = v.copy();
+                                    const auto v_axpy = v.copy();
 
                                     VECTORARRAY_TEST_CHECK_NOTHROW(v_axpy->axpy(alpha, *x));
 
                                     assert_dimensions_are_unchanged(v, *v_axpy);
 
-                                    then("v contains the correct values") = [&]()
+                                    then("v contains the correct values") = [&]
                                     {
                                         for (ssize_t i = 0; i < size; ++i)
                                         {
@@ -742,7 +748,7 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
                                             {
                                                 expect(v_axpy->get(i, j) ==
                                                        v.get(i, j) +
-                                                           (alpha[alpha_index] * x->get(x_index, j)));
+                                                           (alpha.at(alpha_index) * x->get(x_index, j)));
                                             }
                                         }
                                     };
@@ -759,7 +765,7 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
 
                 if (contains_invalid_index(index_vec, size))
                 {
-                    given("Another vectorarray x of size indices.size()") = [&]()
+                    given("Another vectorarray x of size indices.size()") = [&]
                     {
                         const auto x = VecArrayFactory::iota(std::ssize(index_vec), dim, F(-1));
                         VECTORARRAY_TEST_CHECK_THROWS(axpy(alpha, *x, indices), InvalidIndexError);
@@ -770,9 +776,9 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
                 {
                     if (alpha.size() != 1 && alpha.size() != index_vec.size())
                     {
-                        when("alpha's size is neither 1 nor equal the number of indices") = [&]()
+                        when("alpha's size is neither 1 nor equal the number of indices") = [&]
                         {
-                            given("Another vectorarray x of size indices.size()") = [&]()
+                            given("Another vectorarray x of size indices.size()") = [&]
                             {
                                 const auto x = VecArrayFactory::iota(size, dim, F(-1));
                                 VECTORARRAY_TEST_CHECK_THROWS(axpy(alpha, *x, indices), InvalidArgumentError);
@@ -781,9 +787,9 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
                     }
                     else
                     {
-                        when("alpha's size is 1 or equals the number of indices") = [&]()
+                        when("alpha's size is 1 or equals the number of indices") = [&]
                         {
-                            given("A vectorarray x with a dimension different from dim") = [&]()
+                            given("A vectorarray x with a dimension different from dim") = [&]
                             {
                                 const auto x = VecArrayFactory::iota(size, dim + 1, F(-1));
                                 VECTORARRAY_TEST_CHECK_THROWS(axpy(alpha, *x, indices), InvalidArgumentError);
@@ -792,7 +798,7 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
                             {
                                 if (x->size() != 1 && x->size() != std::ssize(index_vec))
                                 {
-                                    when("x's size is neither 1 nor indices.size()") = [&]()
+                                    when("x's size is neither 1 nor indices.size()") = [&]
                                     {
                                         VECTORARRAY_TEST_CHECK_THROWS(axpy(alpha, *x, indices),
                                                                       InvalidArgumentError);
@@ -800,11 +806,11 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
                                 }
                                 else
                                 {
-                                    when("x's size is 1 or indices.size()") = [&]()
+                                    when("x's size is 1 or indices.size()") = [&]
                                     {
-                                        when("Calling v.axpy(alpha, x, indices)") = [&]()
+                                        when("Calling v.axpy(alpha, x, indices)") = [&]
                                         {
-                                            auto v_axpy = v.copy();
+                                            const auto v_axpy = v.copy();
 
                                             VECTORARRAY_TEST_CHECK_NOTHROW(v_axpy->axpy(alpha, *x, indices));
 
@@ -821,22 +827,22 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
                                                                          }) != index_vec.end();
                                                 if (i_in_indices)
                                                 {
-                                                    when(std::format("i={} is in index_vec", i)) = [&]()
+                                                    when(std::format("i={} is in index_vec", i)) = [&]
                                                     {
                                                         then(std::format("v[{}] has been updated correctly",
-                                                                         i)) = [&]()
+                                                                         i)) = [&]
                                                         {
                                                             for (ssize_t j = 0; j < dim; ++j)
                                                             {
                                                                 F alpha_x_ij = F(0.);
                                                                 for (size_t k = 0; k < index_vec.size(); ++k)
                                                                 {
-                                                                    if (index_vec[k] == i ||
-                                                                        index_vec[k] == i - size)
+                                                                    const auto index = index_vec.at(k);
+                                                                    if (index == i || index == i - size)
                                                                     {
                                                                         alpha_x_ij +=
-                                                                            (alpha.size() == 1 ? alpha[0]
-                                                                                               : alpha[k]) *
+                                                                            alpha.at(alpha.size() == 1 ? 0
+                                                                                                       : k) *
                                                                             (x->size() == 1
                                                                                  ? x->get(0, j)
                                                                                  : x->get(as_ssize_t(k), j));
@@ -854,10 +860,10 @@ void check_axpy(const VectorArrayInterface<typename VectorArray::ScalarType>& v,
                                                 }
                                                 else
                                                 {
-                                                    when(std::format("i={} is not in index_vec", i)) = [&]()
+                                                    when(std::format("i={} is not in index_vec", i)) = [&]
                                                     {
                                                         then(std::format("v[{}] has not been modified", i)) =
-                                                            [&]()
+                                                            [&]
                                                         {
                                                             for (ssize_t j = 0; j < dim; ++j)
                                                             {

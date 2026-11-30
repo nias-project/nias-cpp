@@ -45,16 +45,16 @@ std::shared_ptr<ListVectorArray<F>> gram_schmidt(
 
     // get the classes we need from the Python nias module
     const py::module_ nias_cpp_vectorarray = py::module::import("nias.bindings.nias_cpp.vectorarray");
-    auto NiasVecArrayImpl = nias_cpp_vectorarray.attr("NiasCppVectorArrayImpl");
-    auto NiasVecArray = nias_cpp_vectorarray.attr("NiasCppVectorArray");
-    auto NiasInnerProductWrapper =
+    const auto NiasVecArrayImpl = nias_cpp_vectorarray.attr("NiasCppVectorArrayImpl");
+    const auto NiasVecArray = nias_cpp_vectorarray.attr("NiasCppVectorArray");
+    const auto NiasInnerProductWrapper =
         py::module::import("nias.bindings.nias_cpp.product").attr("NiasCppInnerProduct");
-    auto NiasGramSchmidt = py::module::import("nias.linalg.gram_schmidt").attr("gram_schmidt");
+    const auto NiasGramSchmidt = py::module::import("nias.linalg.gram_schmidt").attr("gram_schmidt");
 
     // create a Python VectorArray
     using namespace pybind11::literals;  // for the _a literal
     const auto py_vec_array = py::cast(vec_array, py::return_value_policy::reference);
-    auto nias_vec_array = NiasVecArray("impl"_a = NiasVecArrayImpl(py_vec_array));
+    const auto nias_vec_array = NiasVecArray("impl"_a = NiasVecArrayImpl(py_vec_array));
 
     // execute the Python gram_schmidt function
     const auto py_inner_product = py::cast(inner_product, py::return_value_policy::reference);
@@ -85,16 +85,16 @@ void gram_schmidt_in_place(ListVectorArray<F>& vec_array,
 
     // get the classes we need from the Python nias module
     const py::module_ nias_cpp_vectorarray = py::module::import("nias.bindings.nias_cpp.vectorarray");
-    auto NiasVecArrayImpl = nias_cpp_vectorarray.attr("NiasCppVectorArrayImpl");
-    auto NiasVecArray = nias_cpp_vectorarray.attr("NiasCppVectorArray");
-    auto NiasCppInnerProduct =
+    const auto NiasVecArrayImpl = nias_cpp_vectorarray.attr("NiasCppVectorArrayImpl");
+    const auto NiasVecArray = nias_cpp_vectorarray.attr("NiasCppVectorArray");
+    const auto NiasCppInnerProduct =
         py::module::import("nias.bindings.nias_cpp.product").attr("NiasCppInnerProduct");
-    auto NiasGramSchmidt = py::module::import("nias.linalg.gram_schmidt").attr("gram_schmidt");
+    const auto NiasGramSchmidt = py::module::import("nias.linalg.gram_schmidt").attr("gram_schmidt");
 
     // create a Python VectorArray
     using namespace pybind11::literals;  // for the _a literal
     const auto py_vec_array = py::cast(vec_array, py::return_value_policy::reference);
-    auto nias_vec_array = NiasVecArray("impl"_a = NiasVecArrayImpl(py_vec_array));
+    const auto nias_vec_array = NiasVecArray("impl"_a = NiasVecArrayImpl(py_vec_array));
 
     // execute the Python gram_schmidt function
     const auto py_inner_product = py::cast(inner_product, py::return_value_policy::reference);
@@ -115,7 +115,7 @@ void gram_schmidt_cpp(VectorArrayInterface<F>& vec_array,
     {
         for (ssize_t j = 0; j < i; j++)
         {
-            if (remove[as_size_t(j)])
+            if (remove.at(as_size_t(j)))
             {
                 continue;
             }
@@ -126,7 +126,7 @@ void gram_schmidt_cpp(VectorArrayInterface<F>& vec_array,
         const auto norm2 = inner_product.apply_pairwise(vec_array, vec_array, {i}, {i}).at(0);
         if (norm2 < atol)
         {
-            remove[as_size_t(i)] = true;
+            remove.at(as_size_t(i)) = true;
         }
         else
         {
@@ -136,7 +136,7 @@ void gram_schmidt_cpp(VectorArrayInterface<F>& vec_array,
     std::vector<ssize_t> indices_to_remove;
     for (ssize_t i = 0; i < vec_array.size(); ++i)
     {
-        if (remove[as_size_t(i)])
+        if (remove.at(as_size_t(i)))
         {
             indices_to_remove.push_back(i);
         }

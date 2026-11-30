@@ -82,13 +82,12 @@ else()
         COMPONENTS Interpreter
         REQUIRED)
     set(NIAS_CPP_VENV_DIR ${CMAKE_CURRENT_BINARY_DIR}/nias_cpp_venv/$<CONFIG>)
-    add_custom_target(create_venv COMMAND ${UV_EXECUTABLE} venv --python ${Python_EXECUTABLE} --quiet
+    add_custom_target(create_venv COMMAND ${UV_EXECUTABLE} venv --clear --python ${Python_EXECUTABLE} --quiet
                                           ${NIAS_CPP_VENV_DIR})
     add_custom_target(
         install_dependencies_into_venv
         COMMAND ${UV_EXECUTABLE} pip compile --python ${Python_EXECUTABLE} --quiet
                 ${_NIAS_CPP_DIR}/pyproject.toml -o ${CMAKE_CURRENT_BINARY_DIR}/requirements.txt
-        COMMAND ${UV_EXECUTABLE} venv --python ${Python_EXECUTABLE} ${NIAS_CPP_VENV_DIR} --quiet
         COMMAND ${CMAKE_COMMAND} -E env "VIRTUAL_ENV=${NIAS_CPP_VENV_DIR}" ${UV_EXECUTABLE} pip install
                 --requirements ${CMAKE_CURRENT_BINARY_DIR}/requirements.txt --quiet
         COMMENT "Installing nias_cpp dependencies into virtual environment")
@@ -157,12 +156,16 @@ if(NIAS_CPP_MASTER_PROJECT AND NOT NIAS_CPP_DISABLE_TESTS)
 
     # add boost-ext/ut testing framework
     include(FetchContent)
+    set(BOOST_UT_DISABLE_MODULE ON)
     FetchContent_Declare(
         ut
         GIT_REPOSITORY https://github.com/boost-ext/ut
-        GIT_TAG 69d500f3dc51eb020b7a91d8349cf9749a54b0b9
+        # Includes the non-module header and avoids retaining duplicate output for nested tests.
+        GIT_TAG f09da3cf91f8ee3012d094443c8987004dc327b1
         OVERRIDE_FIND_PACKAGE)
     FetchContent_MakeAvailable(ut)
+    # Boost.UT is a test dependency; its headers and CMake package must not be installed with NiAS.
+    set_property(DIRECTORY "${ut_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL ON)
     find_package(ut REQUIRED)
 
     # add tests

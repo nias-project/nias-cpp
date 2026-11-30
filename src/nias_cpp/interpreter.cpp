@@ -11,7 +11,7 @@ namespace nias
 
 void ensure_interpreter_and_venv_are_active()
 {
-    static auto interpreter = pybind11::scoped_interpreter{};
+    static const auto interpreter = pybind11::scoped_interpreter{};
     // For the moment, we simply prepend the virtualenv module path to Python's module search path.
     // This seems to work fine for now but we have to ensure that the python version that is linked to pybind11
     // is the same as the one in the virtualenv. In the future, we might want to
@@ -19,7 +19,7 @@ void ensure_interpreter_and_venv_are_active()
     // - make sure (in CMake) that pybind11 is linked to the Python version from the virtualenv
     static std::once_flag flag;
     std::call_once(flag,
-                   [&]()
+                   []
                    {
                        // insert build directory into python module search path
                        pybind11::exec(

@@ -15,8 +15,8 @@ template <class F>
 class DynamicVector : public nias::VectorInterface<F>
 {
    public:
-    using Iterator = typename std::vector<F>::iterator;
-    using ConstIterator = typename std::vector<F>::const_iterator;
+    using Iterator = std::vector<F>::iterator;
+    using ConstIterator = std::vector<F>::const_iterator;
 
     // constructors
     DynamicVector() = default;
@@ -92,12 +92,12 @@ class DynamicVector : public nias::VectorInterface<F>
     // DynamicVector accessors
     F& get(ssize_t i) override
     {
-        return data_[nias::as_size_t(i)];
+        return data_.at(nias::as_size_t(i));
     }
 
     [[nodiscard]] const F& get(ssize_t i) const override
     {
-        return data_[nias::as_size_t(i)];
+        return data_.at(nias::as_size_t(i));
     }
 
     // DynamicVector methods
@@ -124,7 +124,7 @@ class DynamicVector : public nias::VectorInterface<F>
     {
         for (ssize_t i = 0; i < dim(); ++i)
         {
-            data_[nias::as_size_t(i)] += alpha * x.get(i);
+            data_.at(nias::as_size_t(i)) += alpha * x.get(i);
         }
     }
 
