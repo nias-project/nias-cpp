@@ -13,7 +13,7 @@ if(SKBUILD)
 else()
     project(
         nias_cpp
-        VERSION 0.1.1
+        VERSION 0.1.7
         LANGUAGES CXX)
 endif()
 set(CMAKE_CXX_STANDARD 23)
