@@ -64,11 +64,11 @@ std::vector<F> dot_product(const VectorArrayInterface<F>& lhs, const VectorArray
         {
             if constexpr (complex<F>)
             {
-                ret[as_size_t(i)] += std::conj(lhs.get(i, k)) * rhs.get(i, k);
+                ret.at(as_size_t(i)) += std::conj(lhs.get(i, k)) * rhs.get(i, k);
             }
             else
             {
-                ret[as_size_t(i)] += lhs.get(i, k) * rhs.get(i, k);
+                ret.at(as_size_t(i)) += lhs.get(i, k) * rhs.get(i, k);
             }
         }
     }

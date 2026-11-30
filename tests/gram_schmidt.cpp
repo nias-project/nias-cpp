@@ -56,7 +56,7 @@ void print(const nias::VectorArrayInterface<F>& vec_array, std::string_view name
     {
         for (ssize_t j = 0; j < vec_array.size(); ++j)
         {
-            std::cout << nias::dot_product(vec_array, vec_array, {i}, {j})[0] << " ";
+            std::cout << nias::dot_product(vec_array, vec_array, {i}, {j}).at(0) << " ";
         }
         std::cout << '\n';
     }
@@ -92,7 +92,7 @@ void test_gram_schmidt()
         {
             if constexpr (complex<F>)
             {
-                using R = typename F::value_type;
+                using R = F::value_type;
                 ret += std::conj(lhs.get(i)) * F(R(i + 1), R(0)) * rhs.get(i);
             }
             else

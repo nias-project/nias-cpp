@@ -333,7 +333,7 @@ pybind11::array_t<F> py_apply_inner_product(const InnerProductInterface<F>& self
         auto ret_array_mutable = ret_array.mutable_unchecked();
         for (ssize_t i = 0; i < std::ssize(ret); ++i)
         {
-            ret_array_mutable(i) = ret[as_size_t(i)];
+            ret_array_mutable(i) = ret.at(as_size_t(i));
         }
         return ret_array;
     }
@@ -341,7 +341,7 @@ pybind11::array_t<F> py_apply_inner_product(const InnerProductInterface<F>& self
     const auto ret = self.apply(left, right, left_indices, right_indices);
     const ssize_t n = left_indices ? left_indices->size(left.size()) : left.size();
     const ssize_t m = right_indices ? right_indices->size(right.size()) : right.size();
-    if (std::ssize(ret) != n || (n > 0 && std::ssize(ret[0]) != m))
+    if (std::ssize(ret) != n || (n > 0 && std::ssize(ret.at(0)) != m))
     {
         throw nias::InvalidStateError("Result has wrong size.");
     }
@@ -351,7 +351,7 @@ pybind11::array_t<F> py_apply_inner_product(const InnerProductInterface<F>& self
     {
         for (ssize_t j = 0; j < m; ++j)
         {
-            ret_array_mutable(i, j) = ret[as_size_t(i)][as_size_t(j)];
+            ret_array_mutable(i, j) = ret.at(as_size_t(i)).at(as_size_t(j));
         }
     }
     return ret_array;

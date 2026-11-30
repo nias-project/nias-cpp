@@ -115,7 +115,7 @@ void gram_schmidt_cpp(VectorArrayInterface<F>& vec_array,
     {
         for (ssize_t j = 0; j < i; j++)
         {
-            if (remove[as_size_t(j)])
+            if (remove.at(as_size_t(j)))
             {
                 continue;
             }
@@ -126,7 +126,7 @@ void gram_schmidt_cpp(VectorArrayInterface<F>& vec_array,
         const auto norm2 = inner_product.apply_pairwise(vec_array, vec_array, {i}, {i}).at(0);
         if (norm2 < atol)
         {
-            remove[as_size_t(i)] = true;
+            remove.at(as_size_t(i)) = true;
         }
         else
         {
@@ -136,7 +136,7 @@ void gram_schmidt_cpp(VectorArrayInterface<F>& vec_array,
     std::vector<ssize_t> indices_to_remove;
     for (ssize_t i = 0; i < vec_array.size(); ++i)
     {
-        if (remove[as_size_t(i)])
+        if (remove.at(as_size_t(i)))
         {
             indices_to_remove.push_back(i);
         }
