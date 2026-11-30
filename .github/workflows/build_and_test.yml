@@ -64,7 +64,7 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@v6
       with:
-        python-version: '3.12'
+        python-version: '3.13'
 
     - name: Setup uv
       uses: astral-sh/setup-uv@v7
@@ -74,7 +74,7 @@ jobs:
 
     - name: Configure with cmake
       run: |
-        cmake -B build -DPython_EXECUTABLE="$(which python3.12)" -DCMAKE_BUILD_TYPE=${{ matrix.type }}
+        cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.type }}
 
     - name: Build with cmake
       run: |
@@ -115,7 +115,7 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@v6
       with:
-        python-version: '3.12'
+        python-version: '3.13'
 
     - name: Setup uv
       uses: astral-sh/setup-uv@v7
@@ -125,7 +125,7 @@ jobs:
 
     - name: Configure with cmake
       run: |
-        cmake -B build -DPython_EXECUTABLE="$(which python3.12)" -DCMAKE_BUILD_TYPE=${{ matrix.type }}
+        cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.type }}
 
     - name: Build with cmake
       run: |
