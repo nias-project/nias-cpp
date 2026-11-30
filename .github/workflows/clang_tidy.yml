@@ -15,14 +15,14 @@ concurrency:
 
 env:
   PYTHON_VERSION: '3.13'
-  LLVM_VERSION: '20'
+  LLVM_VERSION: '23'
 
 jobs:
   clang_tidy:
     strategy:
       fail-fast: false
     name: Apply clang-tidy (Ubuntu)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     if: github.event.pull_request.draft == false
     defaults:
       run:
@@ -31,17 +31,17 @@ jobs:
     steps:
 
     - name: Setup Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
         python-version: ${{ env.PYTHON_VERSION }}
 
     - name: Setup uv
-      uses: yezz123/setup-uv@v4
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
 
     - name: Setup Clang toolchain (on Linux)
       if: runner.os == 'Linux'
       run: |
-        sudo apt purge -y llvm clang clang-{14,15,16,17,18,19} llvm-{14,15,16,17,18,19}
+        sudo apt purge -y llvm clang clang-{20,21,22} llvm-{20,21,22}
         wget https://apt.llvm.org/llvm.sh
         llvm_version=${{ env.LLVM_VERSION }}
         chmod +x llvm.sh
@@ -59,7 +59,7 @@ jobs:
         uv tool install "clang-tidy>=${llvm_version},<${next_major_version}"
 
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
     - name: Configure with cmake
       run: |
@@ -67,12 +67,12 @@ jobs:
 
     - name: Build with cmake
       run: |
-        cmake --build build
+        cmake --build build --parallel
 
     - name: Build headercheck with cmake
       run: |
-        cmake --build build --target headercheck
+        cmake --build build --parallel --target headercheck
 
     - name: Build C++ tests with cmake
       run: |
-        cmake --build build --target all_test_binaries
+        cmake --build build --parallel --target all_test_binaries

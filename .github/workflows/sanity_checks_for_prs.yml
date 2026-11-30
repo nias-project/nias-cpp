@@ -11,16 +11,16 @@ on:
   - pull_request
   - workflow_dispatch
 concurrency:
-  group: sanity_${{ github.event.ref }}
+  group: sanity_${{ github.ref }}
   cancel-in-progress: true
 jobs:
   sanity_checks:
     name: Sanity Checks
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.11'
       - name: Install dependencies
@@ -88,7 +88,7 @@ jobs:
                   raise RuntimeError(f'Merge commits are not allowed on PR branches: {commit["sha"]}')
       # we require the checkout for the mailmap check below
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
         # we rely on git log to determine all contributors
           fetch-depth: 0
@@ -144,9 +144,9 @@ jobs:
           sys.exit(num_failures)
       - name: Upload sorted mailmap (if check failed)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: mailmap.sorted
           path: .mailmap.sorted
       - name: Carry out pre-commit checks
-        uses: pre-commit/action@v3.0.1
+        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd  # v3.0.1

@@ -1,8 +1,12 @@
 #include <concepts>
 #include <tuple>
+#include <utility>
 
+#include <boost/ut.hpp>
 #include <nias_cpp/checked_integer_cast.h>
 #include <nias_cpp/concepts.h>
+#include <nias_cpp/exceptions.h>
+#include <nias_cpp/indices.h>
 #include <nias_cpp/interfaces/vector.h>
 #include <nias_cpp/interfaces/vectorarray.h>
 #include <nias_cpp/interpreter.h>
@@ -10,7 +14,6 @@
 #include <nias_cpp/vectorarray/list.h>
 #include <pybind11/numpy.h>
 
-#include "../boost_ext_ut_no_module.h"
 #include "../test_vector.h"
 #include "common.h"
 
@@ -21,25 +24,25 @@ void check_random_vector_access(const VectorArrayInterface<F>& vec_array)
 {
     using namespace boost::ut::bdd;
 
-    given("A ListVectorArray v containing DynamicVectors") = [&]()
+    given("A ListVectorArray v containing DynamicVectors") = [&]
     {
         const auto& vec_array_as_list = dynamic_cast<const ListVectorArray<F>&>(vec_array);
         auto mut_vec_array = vec_array.copy();
         auto& mut_vec_array_as_list = dynamic_cast<ListVectorArray<F>&>(*mut_vec_array);
 
-        when("Accessing vectors by index") = [&]()
+        when("Accessing vectors by index") = [&]
         {
-            then("const access as VectorInterface using the vector method works as expected") = [&]()
+            then("const access as VectorInterface using the vector method works as expected") = [&]
             {
                 for (ssize_t i = 0; i < vec_array.size(); ++i)
                 {
                     const auto& vec = vec_array.vector(i);
                     expect(constant<std::is_same_v<decltype(vec), const VectorInterface<F>&>>);
-                    expect(exactly_equal(vec, *vec_array_as_list.vectors()[as_size_t(i)]));
+                    expect(exactly_equal(vec, *vec_array_as_list.vectors().at(as_size_t(i))));
                 }
             };
 
-            then("mutable access as VectorInterface using the vector method works as expected") = [&]()
+            then("mutable access as VectorInterface using the vector method works as expected") = [&]
             {
                 for (ssize_t i = 0; i < vec_array.size(); ++i)
                 {
@@ -48,25 +51,25 @@ void check_random_vector_access(const VectorArrayInterface<F>& vec_array)
                     mut_vec.scal(F(2));
                     for (ssize_t j = 0; j < vec_array.dim(); ++j)
                     {
-                        expect(exactly_equal(mut_vec.get(j),
-                                             (*vec_array_as_list.vectors()[as_size_t(i)]).get(j) * 2));
-                        expect(exactly_equal((*mut_vec_array_as_list.vectors()[as_size_t(i)]).get(j),
-                                             (*vec_array_as_list.vectors()[as_size_t(i)]).get(j) * 2));
+                        const auto expected = vec_array_as_list.vectors().at(as_size_t(i))->get(j) * 2;
+                        expect(exactly_equal(mut_vec.get(j), expected));
+                        expect(exactly_equal(mut_vec_array_as_list.vectors().at(as_size_t(i))->get(j),
+                                             expected));
                     }
                 }
             };
 
-            then("const access as DynamicVector using the vector_as method works as expected") = [&]()
+            then("const access as DynamicVector using the vector_as method works as expected") = [&]
             {
                 for (ssize_t i = 0; i < vec_array.size(); ++i)
                 {
                     const auto& vec_as_dynamic_vec = vec_array.template vector_as<DynamicVector<F>>(i);
                     expect(constant<std::is_same_v<decltype(vec_as_dynamic_vec), const DynamicVector<F>&>>);
-                    expect(exactly_equal(vec_as_dynamic_vec, *vec_array_as_list.vectors()[as_size_t(i)]));
+                    expect(exactly_equal(vec_as_dynamic_vec, *vec_array_as_list.vectors().at(as_size_t(i))));
                 }
             };
 
-            then("mutable access as DynamicVector using the vector_as method works as expected") = [&]()
+            then("mutable access as DynamicVector using the vector_as method works as expected") = [&]
             {
                 for (ssize_t i = 0; i < vec_array.size(); ++i)
                 {
@@ -75,10 +78,10 @@ void check_random_vector_access(const VectorArrayInterface<F>& vec_array)
                     mut_vec_as_dynamic_vec.scal(F(2));
                     for (ssize_t j = 0; j < vec_array.dim(); ++j)
                     {
-                        expect(exactly_equal(mut_vec_as_dynamic_vec.get(j),
-                                             (*vec_array_as_list.vectors()[as_size_t(i)]).get(j) * 4));
-                        expect(exactly_equal((*mut_vec_array_as_list.vectors()[as_size_t(i)]).get(j),
-                                             (*vec_array_as_list.vectors()[as_size_t(i)]).get(j) * 4));
+                        const auto expected = vec_array_as_list.vectors().at(as_size_t(i))->get(j) * 4;
+                        expect(exactly_equal(mut_vec_as_dynamic_vec.get(j), expected));
+                        expect(exactly_equal(mut_vec_array_as_list.vectors().at(as_size_t(i))->get(j),
+                                             expected));
                     }
                 }
             };
@@ -94,7 +97,33 @@ int main()
     using namespace boost::ut::bdd;
     ensure_interpreter_and_venv_are_active();
 
-    "ListVectorArray"_test = []<std::floating_point F>()
+    "Indexed views check selections and positions"_test = []
+    {
+        const auto array = TestVectorArrayFactory<ListVectorArray<double>>::iota(2, 1);
+        const auto& read_only = std::as_const(*array);
+        const auto last = read_only[Indices{-1}];
+        expect(last.get(0, 0) == read_only.get(1, 0));
+        for (const ssize_t position : {-1, 1})
+        {
+            expect(throws<InvalidIndexError>(
+                [&]
+                {
+                    static_cast<void>(last.get(position, 0));
+                }));
+        }
+        expect(throws<InvalidIndexError>(
+            [&]
+            {
+                static_cast<void>((*array)[Indices{2}]);
+            }));
+        expect(throws<InvalidIndexError>(
+            [&]
+            {
+                static_cast<void>(read_only[Indices{-3}]);
+            }));
+    };
+
+    "ListVectorArray"_test = []<std::floating_point F>
     {
         using VecArray = ListVectorArray<F>;
         using VecArrayFactory = TestVectorArrayFactory<VecArray>;
@@ -107,7 +136,7 @@ int main()
                     [size, dim]
                 {
                     // TODO: Properly test constructors
-                    test("Construction") = [=]()
+                    test("Construction") = [=]
                     {
                         const auto vec_array = VecArrayFactory::iota(size, dim);
                         expect(vec_array->size() == size);
@@ -115,27 +144,27 @@ int main()
                     };
 
                     const auto v = VecArrayFactory::iota(size, dim);
-                    scenario("Copying") = [&]()
+                    scenario("Copying") = [&]
                     {
                         check_copy(*v, size, dim);
                     };
 
-                    scenario("append") = [&]()
+                    scenario("append") = [&]
                     {
                         check_append<VecArray>(*v, size, dim);
                     };
 
-                    scenario("scal") = [&]()
+                    scenario("scal") = [&]
                     {
                         check_scal(*v, size, dim);
                     };
 
-                    scenario("axpy") = [&]()
+                    scenario("axpy") = [&]
                     {
                         check_axpy<VecArray>(*v, size, dim);
                     };
 
-                    scenario("random vector access") = [&]()
+                    scenario("random vector access") = [&]
                     {
                         check_random_vector_access(*v);
                     };

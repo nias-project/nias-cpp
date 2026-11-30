@@ -90,7 +90,13 @@ ssize_t Indices::get(ssize_t i, ssize_t length) const
 {
     if (holds_vector())
     {
-        return positive_index(stored_vector()[as_size_t(i)], length);
+        const auto& indices = stored_vector();
+        if (i < 0 || i >= std::ssize(indices))
+        {
+            // Match the slice branch's exception type instead of leaking at()'s exceptions.
+            throw InvalidIndexError("Index out of range");
+        }
+        return positive_index(indices.at(as_size_t(i)), length);
     }
     const auto [start, stop, step, slicelength] = compute(length);
     if (i < 0 || i >= slicelength)
@@ -118,7 +124,7 @@ void Indices::for_each(const std::function<void(ssize_t)>& func, ssize_t length)
 {
     if (holds_vector())
     {
-        for (auto index : stored_vector())
+        for (const auto index : stored_vector())
         {
             func(positive_index(index, length));
         }

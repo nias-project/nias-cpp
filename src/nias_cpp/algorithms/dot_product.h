@@ -60,15 +60,16 @@ std::vector<F> dot_product(const VectorArrayInterface<F>& lhs, const VectorArray
     std::vector<F> ret(as_size_t(lhs.size()), F(0.));
     for (ssize_t i = 0; i < lhs.size(); ++i)
     {
+        auto& sum = ret.at(as_size_t(i));
         for (ssize_t k = 0; k < lhs.dim(); ++k)
         {
             if constexpr (complex<F>)
             {
-                ret[as_size_t(i)] += std::conj(lhs.get(i, k)) * rhs.get(i, k);
+                sum += std::conj(lhs.get(i, k)) * rhs.get(i, k);
             }
             else
             {
-                ret[as_size_t(i)] += lhs.get(i, k) * rhs.get(i, k);
+                sum += lhs.get(i, k) * rhs.get(i, k);
             }
         }
     }
