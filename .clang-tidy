@@ -149,7 +149,7 @@ FormatStyle: file
 CheckOptions:
   # VectorArrayInterface::operator[] constructs a bounds-checked view rather than indexing a container.
   - { key: cppcoreguidelines-pro-bounds-avoid-unchecked-container-access.ExcludeClasses, value: '::std::map;::std::unordered_map;::std::flat_map;::nias::VectorArrayInterface' }
-  - { key: misc-include-cleaner.IgnoreHeaders, value: .*sys.types.h;.*bits.chrono.h;Eigen.*;__msvc_chrono.hpp;fmt.ranges.h;fmt.*std.h;nlohmann.json.*.hpp;pybind11.detail.*;boost.unordered.* }
+  - { key: misc-include-cleaner.IgnoreHeaders, value: .*sys.types.h;.*bits.chrono.h;Eigen.*;__msvc_chrono.hpp;fmt.ranges.h;fmt.*std.h;nlohmann.json.*.hpp;pybind11.detail.*;boost.unordered.*;pylifecycle.h;cpython.*;Python.h }
   # See https://clang.llvm.org/extra/clang-tidy/checks/readability/identifier-naming.html for a list of possible options
   - { key: readability-identifier-naming.NamespaceCase,          value: lower_case }
   - { key: readability-identifier-naming.NamespaceIgnoredRegexp,      value: "Catch" }
