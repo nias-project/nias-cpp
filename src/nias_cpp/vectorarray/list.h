@@ -24,7 +24,7 @@ namespace nias
 
 
 template <floating_point_or_complex F>
-class ListVectorArray : public VectorArrayInterface<F>
+class NIAS_CPP_DLL_LOCAL ListVectorArray : public VectorArrayInterface<F>
 {
     using ThisType = ListVectorArray;
     using VectorInterfaceType = VectorInterface<F>;
