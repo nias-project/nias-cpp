@@ -8,7 +8,6 @@
 #include <nias_cpp/interpreter.h>
 #include <nias_cpp/type_traits.h>
 #include <nias_cpp/vectorarray/list.h>
-#include <pybind11/numpy.h>
 
 #include "../boost_ext_ut_no_module.h"
 #include "../test_vector.h"

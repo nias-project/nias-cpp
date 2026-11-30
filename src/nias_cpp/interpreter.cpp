@@ -11,6 +11,17 @@ namespace nias
 
 void ensure_interpreter_and_venv_are_active()
 {
+    // The interpreter below is finalized by the destructor of a function-local static during program exit.
+    // pybind11::finalize_interpreter() uses pybind11's internals managers, which are function-local statics
+    // themselves. Statics are destroyed in reverse order of construction, so we construct the managers first
+    // to ensure they outlive the interpreter. Otherwise, finalization may access destroyed managers and
+    // crash, depending on which pybind11 functionality was first used after the interpreter was created.
+    [[maybe_unused]] static const bool pybind11_internals_managers_constructed = []()
+    {
+        pybind11::detail::get_internals_pp_manager();
+        pybind11::detail::get_local_internals_pp_manager();
+        return true;
+    }();
     static auto interpreter = pybind11::scoped_interpreter{};
     // For the moment, we simply prepend the virtualenv module path to Python's module search path.
     // This seems to work fine for now but we have to ensure that the python version that is linked to pybind11
