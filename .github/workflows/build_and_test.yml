@@ -91,7 +91,7 @@ jobs:
     - name: Run C++ tests with ctest
       id: run_tests
       run: |
-        ctest --test-dir build
+        ctest --parallel --test-dir build
 
     - name: Re-run failed tests for more information
       if: always() && steps.run_tests.conclusion == 'failure'
@@ -142,7 +142,7 @@ jobs:
     - name: Run C++ tests with ctest
       id: run_tests
       run: |
-        ctest --test-dir build -C ${{ matrix.type }}
+        ctest --parallel --test-dir build -C ${{ matrix.type }}
 
     - name: Re-run failed tests for more information
       if: always() && steps.run_tests.conclusion == 'failure'
