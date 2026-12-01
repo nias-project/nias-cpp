@@ -13,10 +13,10 @@ def main() -> None:
         help="Print the version number.",
     )
     parser.add_argument(
-        "--include_dir", action="store_true", help="Print the path to the nanobind C++ header directory."
+        "--include_dir", action="store_true", help="Print the path to the nias_cpp C++ header directory."
     )
     parser.add_argument(
-        "--cmake_dir", action="store_true", help="Print the path to the nanobind CMake module directory."
+        "--cmake_dir", action="store_true", help="Print the path to the nias_cpp CMake package directory."
     )
     args = parser.parse_args()
     if not sys.argv[1:]:

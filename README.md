@@ -27,8 +27,8 @@ on various platforms. The basic steps are as follows.
    cmake -B build -DPython_EXECUTABLE=$(which python3)
    ```
 
-   This will download [uv](https://docs.astral.sh/uv/) and all dependencies
-   (taking [pyproject.toml](pyproject.toml) into account),
+   This will download all dependencies (taking [pyproject.toml](pyproject.toml) into account)
+   that are not available yet, including [uv](https://docs.astral.sh/uv/) if needed,
    and configure a release build by default.
    Passing `-DCMAKE_BUILD_TYPE=Debug` or other cmake options works as usual.
 
@@ -114,10 +114,21 @@ We currently have
         COMMAND "${Python_EXECUTABLE}" -m nias_cpp --cmake_dir
         OUTPUT_STRIP_TRAILING_WHITESPACE
         OUTPUT_VARIABLE NIAS_CPP_DIR)
-    list(APPEND CMAKE_PREFIX_PATH "${NIAS_CPP_DIR}")
-    find_package(nias_cpp CONFIG REQUIRED)
-    # now nias_cpp library is available for linking to our target
+    execute_process(
+        COMMAND "${Python_EXECUTABLE}" -m pybind11 --cmakedir
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        OUTPUT_VARIABLE PYBIND11_DIR)
+    list(APPEND CMAKE_PREFIX_PATH "${NIAS_CPP_DIR}" "${PYBIND11_DIR}")
+    find_package(nias_cpp 0.1 CONFIG REQUIRED)
+    # now the nias_cpp::nias_cpp target is available for linking to our target
     ```
+
+  `find_package(nias_cpp)` compiles nias_cpp from source as part of the calling project,
+  using that project's Python and pybind11 (which has to match the version range in [pyproject.toml](pyproject.toml)).
+  If the calling project already added pybind11 via `add_subdirectory` or `FetchContent`, that pybind11 is used.
+  nias_cpp requires (at least) C++20, which is propagated to targets linking to `nias_cpp::nias_cpp`.
+  Alternatively, nias_cpp can be included via `add_subdirectory` or `FetchContent`.
+  In this case, no install rules are generated unless `NIAS_CPP_INSTALL` is set to `ON`.
 
 TODOs:
 

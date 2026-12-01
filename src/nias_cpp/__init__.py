@@ -11,12 +11,12 @@ __version__ = "0.1.7"
 
 
 def include_dir() -> str:
-    "Return the path to the nanobind include directory"
-    return Path(__file__).parent.resolve() / "include"
+    "Return the path to the nias_cpp include directory"
+    return Path(__file__).parent.resolve() / "src"
 
 
 def cmake_dir() -> str:
-    "Return the path to the nanobind CMake module directory."
+    "Return the path to the nias_cpp CMake package directory."
     return Path(__file__).parent.resolve()
 
 
