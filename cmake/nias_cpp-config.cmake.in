@@ -1,118 +1,140 @@
-include_guard(GLOBAL)
+# CMake package configuration file for nias_cpp.
+#
+# Following nanobind's approach, the nias_cpp library and its Python bindings module are compiled
+# from source as part of the project calling find_package(nias_cpp), using that project's Python
+# and pybind11. Provides the targets nias_cpp::nias_cpp and nias_cpp::nias_cpp_bindings.
+#
+# This file only defines targets and does not modify global settings of the calling project
+# (C++ standard, build type, install rules, ...).
 
-set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_POSITION_INDEPENDENT_CODE TRUE)
+if(CMAKE_VERSION VERSION_LESS 3.20)
+    # cmake-lint: disable=C0103
+    set(nias_cpp_FOUND FALSE)
+    set(nias_cpp_NOT_FOUND_MESSAGE "nias_cpp requires CMake 3.20 or newer, found ${CMAKE_VERSION}.")
+    return()
+endif()
+# find_package() and include() use their own policy scope, so this does not affect the caller
+cmake_policy(VERSION 3.20...3.31)
 
-include(GNUInstallDirs)
+include(CMakeFindDependencyMacro)
 
-if(NOT DEFINED _NIAS_CPP_DIR)
-    cmake_path(GET CMAKE_CURRENT_LIST_FILE PARENT_PATH _NIAS_CPP_DIR)
-    set(_NIAS_CPP_DIR
-        ${_NIAS_CPP_DIR}
-        CACHE INTERNAL "")
+# directory containing the nias_cpp sources (src/, cmake/ and pyproject.toml): the source directory
+# for the config file in the build tree, the directory of this file for the installed config file
+set(_nias_cpp_dir "@NIAS_CPP_CONFIG_SOURCE_DIR@")
+if(NOT _nias_cpp_dir)
+    set(_nias_cpp_dir "${CMAKE_CURRENT_LIST_DIR}")
 endif()
 
-macro(NIAS_CPP_ADD_LIBRARY)
-    set(lib_name nias_cpp)
-    set(bindings_lib_name ${lib_name}_bindings)
-
-    if(TARGET ${lib_name})
-        return()
+# find dependencies (required if this file is not loaded by find_package(nias_cpp) but included directly by
+# nias_cpp's CMakeLists.txt)
+set(_nias_cpp_required)
+if(NOT CMAKE_FIND_PACKAGE_NAME STREQUAL "nias_cpp")
+    set(_nias_cpp_required REQUIRED)
+endif()
+find_dependency(Python @NIAS_CPP_MIN_PYTHON_VERSION@ COMPONENTS Interpreter Development ${_nias_cpp_required})
+# pybind11 is restricted to a single minor version since pybind11's internals (and thus the
+# ABI between pybind11 modules and the embedded interpreter) may change between minor versions
+if(TARGET pybind11::pybind11
+   AND COMMAND pybind11_add_module
+   AND NOT pybind11_DIR)
+    # pybind11 has been added to the calling project via add_subdirectory() or FetchContent, so there is
+    # no package configuration file to check the version, use the version from the pybind11 headers
+    set(_nias_cpp_pybind11_header "${pybind11_INCLUDE_DIR}/pybind11/detail/common.h")
+    if(EXISTS "${_nias_cpp_pybind11_header}")
+        file(STRINGS "${_nias_cpp_pybind11_header}" _nias_cpp_pybind11_version
+             REGEX "#define PYBIND11_VERSION_(MAJOR|MINOR|PATCH) +[0-9]")
+        string(REGEX REPLACE ".*MAJOR +([0-9]+).*MINOR +([0-9]+).*PATCH +([0-9]+).*" "\\1.\\2.\\3"
+                             _nias_cpp_pybind11_version "${_nias_cpp_pybind11_version}")
+        if(_nias_cpp_pybind11_version VERSION_LESS "@NIAS_CPP_MIN_PYBIND11_VERSION@"
+           OR NOT _nias_cpp_pybind11_version VERSION_LESS "@NIAS_CPP_MAX_PYBIND11_VERSION@")
+            # cmake-lint: disable=C0103
+            set(nias_cpp_FOUND FALSE)
+            set(nias_cpp_NOT_FOUND_MESSAGE "nias_cpp requires pybind11 @NIAS_CPP_PYBIND11_VERSION_RANGE@")
+            set(nias_cpp_NOT_FOUND_MESSAGE
+                "${nias_cpp_NOT_FOUND_MESSAGE}, found ${_nias_cpp_pybind11_version}.")
+            if(_nias_cpp_required)
+                message(FATAL_ERROR "${nias_cpp_NOT_FOUND_MESSAGE}")
+            endif()
+            return()
+        endif()
     endif()
+else()
+    find_dependency(pybind11 @NIAS_CPP_PYBIND11_VERSION_RANGE@ CONFIG ${_nias_cpp_required})
+endif()
 
-    # find C++ source files
+function(_nias_cpp_add_library nias_cpp_dir)
+    # add C++ library
     file(
         GLOB_RECURSE library_sources
         LIST_DIRECTORIES false
-        "${_NIAS_CPP_DIR}/src/nias_cpp/*.h" "${_NIAS_CPP_DIR}/src/nias_cpp/*.cpp")
-
-    # add C++ library
-    add_library(${lib_name} ${library_sources})
-    if(BUILD_SHARED_LIBS)
-        target_compile_definitions(${lib_name} PRIVATE nias_cpp_EXPORTS=1)
-    else()
-        target_compile_definitions(${lib_name} PUBLIC NIAS_CPP_STATIC=1)
-    endif()
-    set_target_properties(${lib_name} PROPERTIES CXX_VISIBILITY_PRESET hidden)
-
-    # add python bindings module
-    set(bindings_sources ${_NIAS_CPP_DIR}/src/bindings/bindings.h ${_NIAS_CPP_DIR}/src/bindings/bindings.cpp)
-    pybind11_add_module(${lib_name}_bindings MODULE ${bindings_sources} ${NIAS_CPP_PYBIND11_NO_EXTRAS})
-
-    # specify include directories and link libraries
-    target_include_directories(${lib_name} PUBLIC $<BUILD_INTERFACE:${_NIAS_CPP_DIR}/src>
-                                                  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-    target_include_directories(${lib_name} PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
-                                                  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-    target_link_libraries(${lib_name} PUBLIC pybind11::pybind11 pybind11::embed)
-    target_link_libraries(${bindings_lib_name} PRIVATE ${lib_name})
-
-    # aliases
+        "${nias_cpp_dir}/src/nias_cpp/*.h" "${nias_cpp_dir}/src/nias_cpp/*.cpp")
+    add_library(nias_cpp ${library_sources})
     add_library(nias_cpp::nias_cpp ALIAS nias_cpp)
+    if(BUILD_SHARED_LIBS)
+        target_compile_definitions(nias_cpp PRIVATE nias_cpp_EXPORTS=1)
+    else()
+        target_compile_definitions(nias_cpp PUBLIC NIAS_CPP_STATIC=1)
+    endif()
+    # nias_cpp is linked into the Python bindings module, so it has to be position independent
+    set_target_properties(nias_cpp PROPERTIES CXX_VISIBILITY_PRESET hidden POSITION_INDEPENDENT_CODE ON)
+    # use (at least) C++20 for nias_cpp and all targets linking to it
+    target_compile_features(nias_cpp PUBLIC cxx_std_20)
+    target_include_directories(nias_cpp PUBLIC $<BUILD_INTERFACE:${nias_cpp_dir}/src>
+                                               $<INSTALL_INTERFACE:include>)
+    target_link_libraries(nias_cpp PUBLIC pybind11::pybind11 pybind11::embed)
+
+    # add Python bindings module
+    # pybind11's binary stripping fails for MinGW Clang on Windows with an
+    # "unexpected associative section index" error
+    set(no_extras_arg)
+    if(MINGW AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        set(no_extras_arg NO_EXTRAS)
+    endif()
+    pybind11_add_module(nias_cpp_bindings MODULE ${no_extras_arg} "${nias_cpp_dir}/src/bindings/bindings.h"
+                        "${nias_cpp_dir}/src/bindings/bindings.cpp")
     add_library(nias_cpp::nias_cpp_bindings ALIAS nias_cpp_bindings)
-endmacro()
+    target_link_libraries(nias_cpp_bindings PRIVATE nias_cpp)
 
-# find dependencies
-find_program(UV_EXECUTABLE NAMES uv uv.exe)
-find_package(
-    Python "@NIAS_CPP_MIN_PYTHON_VERSION@"
-    COMPONENTS Interpreter Development
-    REQUIRED)
-find_package(pybind11 "@NIAS_CPP_MIN_PYBIND11_VERSION@" CONFIG REQUIRED)
+    # setup Python virtual environment
+    if(DEFINED ENV{VIRTUAL_ENV})
+        set(venv_dir "$ENV{VIRTUAL_ENV}")
+        # TODO: check that nias_cpp is installed in the virtual environment
+    else()
+        # if no virtualenv is active, we set up our own virtual environment to install our python dependencies
+        include("${nias_cpp_dir}/cmake/NiasCppManageDependencies.cmake")
+        nias_cpp_ensure_uv_is_available()
+        set(venv_dir "${CMAKE_CURRENT_BINARY_DIR}/nias_cpp_venv/$<CONFIG>")
+        set(requirements_file "${CMAKE_CURRENT_BINARY_DIR}/nias_cpp_requirements.txt")
+        add_custom_target(nias_cpp_create_venv COMMAND "${UV_EXECUTABLE}" venv --clear --python
+                                                       "${Python_EXECUTABLE}" --quiet "${venv_dir}")
+        add_custom_target(
+            nias_cpp_install_dependencies_into_venv
+            COMMAND "${UV_EXECUTABLE}" pip compile --python "${Python_EXECUTABLE}" --quiet
+                    "${nias_cpp_dir}/pyproject.toml" -o "${requirements_file}"
+            COMMAND "${CMAKE_COMMAND}" -E env "VIRTUAL_ENV=${venv_dir}" "${UV_EXECUTABLE}" pip install
+                    --requirements "${requirements_file}" --quiet
+            COMMENT "Installing nias_cpp dependencies into virtual environment")
+        add_dependencies(nias_cpp nias_cpp_install_dependencies_into_venv)
+        add_dependencies(nias_cpp_install_dependencies_into_venv nias_cpp_create_venv)
+    endif()
 
-# add the nias_cpp library
-nias_cpp_add_library()
+    # pass the virtual environment and library directory to the C++ code
+    cmake_path(ABSOLUTE_PATH venv_dir NORMALIZE OUTPUT_VARIABLE venv_dir)
+    list(GET Python_RUNTIME_LIBRARY_DIRS 0 python_library_dir)
+    cmake_path(ABSOLUTE_PATH python_library_dir NORMALIZE OUTPUT_VARIABLE python_library_dir)
+    target_compile_definitions(nias_cpp PRIVATE NIAS_CPP_VENV_DIR="${venv_dir}")
+    target_compile_definitions(nias_cpp PRIVATE NIAS_CPP_PYTHON_LIBRARY_DIR="${python_library_dir}")
+    target_compile_definitions(nias_cpp PRIVATE NIAS_CPP_BUILD_DIR="$<TARGET_FILE_DIR:nias_cpp>")
+endfunction()
 
-# setup python virtual environment
-if(DEFINED ENV{VIRTUAL_ENV})
-    set(NIAS_CPP_VENV_DIR $ENV{VIRTUAL_ENV})
-    # TODO: check that nias_cpp is installed in the virtual environment
-else()
-    # if no virtualenv is active, we set up our own virtual environment to install our python dependencies
-    set(NIAS_CPP_VENV_DIR ${CMAKE_CURRENT_BINARY_DIR}/nias_cpp_venv/$<CONFIG>)
-    add_custom_target(create_venv COMMAND ${UV_EXECUTABLE} venv --clear --python ${Python_EXECUTABLE} --quiet
-                                          ${NIAS_CPP_VENV_DIR})
-    add_custom_target(
-        install_dependencies_into_venv
-        COMMAND ${UV_EXECUTABLE} pip compile --python ${Python_EXECUTABLE} --quiet
-                ${_NIAS_CPP_DIR}/pyproject.toml -o ${CMAKE_CURRENT_BINARY_DIR}/requirements.txt
-        COMMAND ${CMAKE_COMMAND} -E env "VIRTUAL_ENV=${NIAS_CPP_VENV_DIR}" ${UV_EXECUTABLE} pip install
-                --requirements ${CMAKE_CURRENT_BINARY_DIR}/requirements.txt --quiet
-        COMMENT "Installing nias_cpp dependencies into virtual environment")
-    add_dependencies(nias_cpp install_dependencies_into_venv)
-    add_dependencies(install_dependencies_into_venv create_venv)
+# the targets are global, so only add them once even if find_package(nias_cpp) is called repeatedly
+if(NOT TARGET nias_cpp)
+    _nias_cpp_add_library("${_nias_cpp_dir}")
 endif()
 
-# pass the virtual environment and library directory to the C++ code
-cmake_path(ABSOLUTE_PATH NIAS_CPP_VENV_DIR NORMALIZE OUTPUT_VARIABLE NIAS_CPP_VENV_DIR)
-list(GET Python_RUNTIME_LIBRARY_DIRS 0 NIAS_CPP_PYTHON_LIBRARY_DIR)
-cmake_path(ABSOLUTE_PATH NIAS_CPP_PYTHON_LIBRARY_DIR NORMALIZE OUTPUT_VARIABLE NIAS_CPP_PYTHON_LIBRARY_DIR)
-target_compile_definitions(nias_cpp PRIVATE NIAS_CPP_VENV_DIR="${NIAS_CPP_VENV_DIR}")
-target_compile_definitions(nias_cpp PRIVATE NIAS_CPP_PYTHON_LIBRARY_DIR="${NIAS_CPP_PYTHON_LIBRARY_DIR}")
-target_compile_definitions(nias_cpp PRIVATE NIAS_CPP_BUILD_DIR="$<TARGET_FILE_DIR:nias_cpp>")
-
-export(
-    TARGETS nias_cpp nias_cpp_bindings
-    NAMESPACE nias_cpp::
-    FILE "${PROJECT_BINARY_DIR}/nias_cpp-targets.cmake")
-export(PACKAGE nias_cpp)
-
-install(
-    TARGETS nias_cpp nias_cpp_bindings
-    EXPORT nias_cpp-targets
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
-
-if(NOT DEFINED NIAS_CPP_INSTALL_DATADIR)
-    set(NIAS_CPP_INSTALL_DATADIR "nias_cpp")
-endif()
-
-install(TARGETS nias_cpp nias_cpp_bindings LIBRARY DESTINATION ${NIAS_CPP_INSTALL_DATADIR})
-
-install(
-    EXPORT nias_cpp-targets
-    NAMESPACE nias_cpp::
-    DESTINATION ${CMAKE_INSTALL_DATADIR})
-
-# set up paths
-set(NIAS_CPP_INCLUDE_DIRS "@CONF_INCLUDE_DIRS@")
-set(NIAS_CPP_LIBRARIES nias_cpp)
+set(NIAS_CPP_INCLUDE_DIRS "${_nias_cpp_dir}/src")
+set(NIAS_CPP_LIBRARIES nias_cpp::nias_cpp)
+unset(_nias_cpp_dir)
+unset(_nias_cpp_required)
+unset(_nias_cpp_pybind11_header)
+unset(_nias_cpp_pybind11_version)

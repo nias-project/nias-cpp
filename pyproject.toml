@@ -16,8 +16,10 @@ authors = [
   { name = "Felix Schindler", email = "felix.schindler@uni-muenster.de" },
   { name = "Tobias Leibner", email = "tobias.leibner@arup.com" }
 ]
+# pybind11 is restricted to a single minor version (the internals and thus the ABI between pybind11 modules
+# may change between minor versions). The CMake config file uses the same version range.
 dependencies = [
-  "pybind11==3.1.0",
+  "pybind11>=3.1.0,<3.2",
   "nias@git+https://github.com/nias-project/nias@add_cpp_vectorarray"
 ]
 

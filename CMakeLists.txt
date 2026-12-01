@@ -2,9 +2,9 @@
 # Copyright NiAS developers and contributors. All rights reserved.
 # License: BSD 2-Clause License (https://opensource.org/licenses/BSD-2-Clause)
 
-# Require CMake 3.15+ (matching scikit-build-core) Use new versions of all
+# Require CMake 3.20+ (needed for C++23 and cmake_path). Use new versions of all
 # policies up to CMake 3.31
-cmake_minimum_required(VERSION 3.15...3.31)
+cmake_minimum_required(VERSION 3.20...3.31)
 if(SKBUILD)
     project(
         ${SKBUILD_PROJECT_NAME}
@@ -34,9 +34,12 @@ else()
     set(NIAS_CPP_MASTER_PROJECT OFF)
 endif()
 option(NIAS_CPP_ENABLE_TESTS "Enable building tests." ${NIAS_CPP_MASTER_PROJECT})
+option(NIAS_CPP_INSTALL "Generate install rules for nias_cpp." ${NIAS_CPP_MASTER_PROJECT})
 
-# set build type to Release if not specified
-if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+# set build type to Release if not specified (only if we are the main project)
+if(NIAS_CPP_MASTER_PROJECT
+   AND NOT CMAKE_BUILD_TYPE
+   AND NOT CMAKE_CONFIGURATION_TYPES)
     message(STATUS "nias_cpp: setting build type to 'Release' as none was specified.")
     set(CMAKE_BUILD_TYPE
         Release
@@ -55,12 +58,6 @@ if(MINGW)
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -fuse-ld=lld")
 endif()
 
-# Disable pybind11's binary stripping for MinGW Clang on Windows since it fails
-# with an "unexpected associative section index" error.
-if(MINGW AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    set(NIAS_CPP_PYBIND11_NO_EXTRAS NO_EXTRAS)
-endif()
-
 include(GNUInstallDirs)
 if(NOT DEFINED NIAS_CPP_INSTALL_DATADIR)
     set(NIAS_CPP_INSTALL_DATADIR "nias_cpp")
@@ -68,47 +65,72 @@ endif()
 set(NIAS_CPP_INSTALL_SRC_DIR "${NIAS_CPP_INSTALL_DATADIR}/src")
 set(NIAS_CPP_INSTALL_CMAKE_DIR "${NIAS_CPP_INSTALL_DATADIR}/cmake")
 
-# installation rules
-cmake_path(GET CMAKE_CURRENT_LIST_FILE PARENT_PATH _NIAS_CPP_DIR)
-set(_NIAS_CPP_DIR
-    ${_NIAS_CPP_DIR}
-    CACHE INTERNAL "")
+set(_nias_cpp_dir "${CMAKE_CURRENT_SOURCE_DIR}")
 
-install(
-    DIRECTORY src/
-    DESTINATION "${NIAS_CPP_INSTALL_SRC_DIR}"
-    PATTERN "*.py" EXCLUDE)
-
-install(
-    DIRECTORY src/
-    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
-    FILES_MATCHING
-    PATTERN "*.h")
-
-install(DIRECTORY cmake/ DESTINATION "${NIAS_CPP_INSTALL_CMAKE_DIR}")
-
-install(FILES "${_NIAS_CPP_DIR}/pyproject.toml" DESTINATION "${NIAS_CPP_INSTALL_DATADIR}")
-
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(NiasCppManageDependencies)
-get_version_from_pyproject_toml(Python NIAS_CPP_MIN_PYTHON_VERSION)
-get_version_from_pyproject_toml(pybind11 NIAS_CPP_MIN_PYBIND11_VERSION)
+nias_cpp_read_versions_from_pyproject_toml("${_nias_cpp_dir}/pyproject.toml")
 
-configure_file("${_NIAS_CPP_DIR}/cmake/nias_cpp-config.cmake.in"
-               "${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/nias_cpp-config.cmake" @ONLY)
-install(FILES "${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/nias_cpp-config.cmake"
-        DESTINATION "${NIAS_CPP_INSTALL_DATADIR}")
+# package configuration files
+# The config file in the build tree uses the sources in the source directory, the installed config
+# file uses the sources installed next to it.
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(
+    "${PROJECT_BINARY_DIR}/nias_cpp-config-version.cmake"
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMinorVersion ARCH_INDEPENDENT)
+set(NIAS_CPP_CONFIG_SOURCE_DIR "${_nias_cpp_dir}")
+configure_file("${_nias_cpp_dir}/cmake/nias_cpp-config.cmake.in"
+               "${PROJECT_BINARY_DIR}/nias_cpp-config.cmake" @ONLY)
+set(NIAS_CPP_CONFIG_SOURCE_DIR "")
+configure_file("${_nias_cpp_dir}/cmake/nias_cpp-config.cmake.in"
+               "${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/install/nias_cpp-config.cmake" @ONLY)
+
+# installation rules
+if(NIAS_CPP_INSTALL)
+    install(
+        DIRECTORY src/
+        DESTINATION "${NIAS_CPP_INSTALL_SRC_DIR}"
+        PATTERN "*.py" EXCLUDE)
+
+    # the headers are also available in ${NIAS_CPP_INSTALL_SRC_DIR}, only install them to the
+    # include directory if we are not building a Python wheel (where include/ would end up in site-packages)
+    if(NOT SKBUILD)
+        install(
+            DIRECTORY src/
+            DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+            FILES_MATCHING
+            PATTERN "*.h")
+    endif()
+
+    install(DIRECTORY cmake/ DESTINATION "${NIAS_CPP_INSTALL_CMAKE_DIR}")
+
+    install(
+        FILES "${_nias_cpp_dir}/pyproject.toml"
+              "${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/install/nias_cpp-config.cmake"
+              "${PROJECT_BINARY_DIR}/nias_cpp-config-version.cmake" DESTINATION "${NIAS_CPP_INSTALL_DATADIR}")
+endif()
 
 # return early if the user only wants to install nias-cpp
 if(NIAS_CPP_MASTER_PROJECT AND NOT NIAS_CPP_ENABLE_TESTS)
     return()
 endif()
 
-# ensure that uv, python, and pybind11 are available
-ensure_python_is_available()
-ensure_pybind11_is_available()
+# ensure that Python and pybind11 are available
+nias_cpp_ensure_python_is_available()
+nias_cpp_ensure_pybind11_is_available()
 
-include("${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/nias_cpp-config.cmake")
+include("${PROJECT_BINARY_DIR}/nias_cpp-config.cmake")
+
+# install the Python bindings module into the Python package (used when building the Python wheel)
+if(NIAS_CPP_INSTALL)
+    install(TARGETS nias_cpp_bindings LIBRARY DESTINATION "${NIAS_CPP_INSTALL_DATADIR}")
+endif()
+
+# everything below is only needed for the tests
+if(NOT NIAS_CPP_ENABLE_TESTS)
+    return()
+endif()
 
 # enable warnings in debug mode
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
