@@ -48,6 +48,11 @@ macro(NIAS_CPP_ADD_LIBRARY)
     # aliases
     add_library(nias_cpp::nias_cpp ALIAS nias_cpp)
     add_library(nias_cpp::nias_cpp_bindings ALIAS nias_cpp_bindings)
+
+    add_library(nias_cpp_with_bindings INTERFACE)
+    target_link_libraries(nias_cpp_with_bindings INTERFACE nias_cpp)
+    add_dependencies(nias_cpp_with_bindings nias_cpp_bindings)
+    add_library(nias_cpp::nias_cpp_with_bindings ALIAS nias_cpp_with_bindings)
 endmacro()
 
 # find dependencies

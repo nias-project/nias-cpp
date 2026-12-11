@@ -60,7 +60,7 @@ jobs:
         cd "${TEST_PROJECT_DIR}"
         mkdir build
         cmake -B build -DCMAKE_BUILD_TYPE=Debug
-        cmake --build build
+        cmake --build build --target test-project-main
         cd build
         ./test-project-main
 
@@ -103,7 +103,7 @@ jobs:
         cd "${TEST_PROJECT_DIR}"
         mkdir build
         cmake -B build -DCMAKE_BUILD_TYPE=Debug
-        cmake --build build
+        cmake --build build --target test-project-main
         cd build
         ./test-project-main
 
@@ -155,6 +155,6 @@ jobs:
         cd "${TEST_PROJECT_DIR}"
         mkdir build
         cmake -B build -DCMAKE_BUILD_TYPE=Debug
-        cmake --build build
+        cmake --build build --target test-project-main
         cd build
         ./test-project-main

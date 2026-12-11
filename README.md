@@ -117,8 +117,14 @@ We currently have
         OUTPUT_VARIABLE NIAS_CPP_DIR)
     list(APPEND CMAKE_PREFIX_PATH "${NIAS_CPP_DIR}")
     find_package(nias_cpp CONFIG REQUIRED)
-    # now nias_cpp library is available for linking to our target
+    target_link_libraries(my_target PRIVATE nias_cpp::nias_cpp_with_bindings)
     ```
+
+    `nias_cpp::nias_cpp_with_bindings` links the C++ library and ensures its Python bindings are
+    built when the target is built. The bindings are imported at runtime, so their output directory
+    must remain on Python's module search path. To link only the C++ library, use
+    `nias_cpp::nias_cpp` instead; `nias_cpp::nias_cpp_bindings` is a Python module and cannot be
+    linked directly.
 
 TODOs:
 
