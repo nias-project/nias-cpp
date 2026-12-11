@@ -10,6 +10,8 @@ as a [scikit-build-core](https://github.com/scikit-build/scikit-build-core)-base
 ### C++ development
 
 To work on NiAS-C++ as a C++ project, you will need git, cmake, ninja and a recent C++ compiler.
+In addition, the Boost libraries (currently we use `filesystem` and the header-only libraries `dll` and `process`)
+have to be available (such that they can be found by the `find_package(Boost ...)` cmake command).
 Our [Build and Test workflow](.github/workflows/build_and_test.yml) give examples how to build and run
 on various platforms. The basic steps are as follows.
 
@@ -108,15 +110,21 @@ We currently have
 - CMake support (currently requires a Python environment with `nias_cpp` installed):
 
     ```cmake
-    find_package(Python REQUIRED COMPONENTS Interpreter)
+    find_package(Python REQUIRED COMPONENTS Interpreter Development)
     execute_process(
         COMMAND "${Python_EXECUTABLE}" -m nias_cpp --cmake_dir
         OUTPUT_STRIP_TRAILING_WHITESPACE
         OUTPUT_VARIABLE NIAS_CPP_DIR)
     list(APPEND CMAKE_PREFIX_PATH "${NIAS_CPP_DIR}")
     find_package(nias_cpp CONFIG REQUIRED)
-    # now nias_cpp library is available for linking to our target
+    target_link_libraries(my_target PRIVATE nias_cpp::nias_cpp_with_bindings)
     ```
+
+    `nias_cpp::nias_cpp_with_bindings` links the C++ library and ensures its Python bindings are
+    built when the target is built. The bindings are imported at runtime, so their output directory
+    must remain on Python's module search path. To link only the C++ library, use
+    `nias_cpp::nias_cpp` instead; `nias_cpp::nias_cpp_bindings` is a Python module and cannot be
+    linked directly.
 
 TODOs:
 

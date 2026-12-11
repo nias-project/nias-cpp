@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.27..3.31)
 set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
 
 project(
     test-project
@@ -18,4 +19,4 @@ find_package(nias_cpp CONFIG REQUIRED)
 message(STATUS "found nias_cpp")
 
 add_executable(test-project-main main.cpp)
-target_link_libraries(test-project-main PUBLIC nias_cpp::nias_cpp)
+target_link_libraries(test-project-main PUBLIC nias_cpp::nias_cpp_with_bindings)
